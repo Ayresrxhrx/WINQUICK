@@ -1,0 +1,57 @@
+name: Build WINQUICK R115
+
+on:
+  push:
+    paths:
+      - 'WINQUICK-R115-FONTE-CORRIGIDA.zip'
+      - '.github/workflows/build-winquick-r115.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Extract WINQUICK R115 source
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'WINQUICK-R115-FONTE-CORRIGIDA.zip'
+          if (-not (Test-Path $zip)) {
+            throw 'O ficheiro WINQUICK-R115-FONTE-CORRIGIDA.zip ainda não foi enviado para a raiz do repositório.'
+          }
+          $destination = Join-Path $env:RUNNER_TEMP 'winquick-r115'
+          Expand-Archive -LiteralPath $zip -DestinationPath $destination -Force
+          $project = Get-ChildItem -Path $destination -Filter 'POS.csproj' -Recurse | Select-Object -First 1
+          if (-not $project) {
+            throw 'POS.csproj não foi encontrado dentro do ZIP. Confirma se foi enviado o código-fonte correcto.'
+          }
+          "PROJECT_PATH=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PROJECT_DIR=$($project.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Restore and publish single-file EXE
+        shell: pwsh
+        run: |
+          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "$env:GITHUB_WORKSPACE\dist\WINQUICK-R115"
+          if ($LASTEXITCODE -ne 0) { throw 'A compilação/publicação falhou.' }
+          $exe = Get-ChildItem "$env:GITHUB_WORKSPACE\dist\WINQUICK-R115" -Filter '*.exe' -File | Select-Object -First 1
+          if (-not $exe) { throw 'A publicação terminou sem produzir um ficheiro EXE.' }
+          Get-ChildItem "$env:GITHUB_WORKSPACE\dist\WINQUICK-R115" | Select-Object Name,Length
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WINQUICK-R115-WINDOWS-x64
+          path: dist/WINQUICK-R115/
+          if-no-files-found: error
+          retention-days: 14

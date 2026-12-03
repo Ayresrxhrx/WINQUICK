@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - 'WINQUICK-R115-FONTE-CORRIGIDA.zip'
-      - '.github/workflows/build-winquick-r115.yml'
   workflow_dispatch:
 
 permissions:
@@ -37,7 +36,6 @@ jobs:
             throw 'POS.csproj não foi encontrado dentro do ZIP. Confirma se foi enviado o código-fonte correcto.'
           }
           "PROJECT_PATH=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "PROJECT_DIR=$($project.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Restore and publish single-file EXE
         shell: pwsh
